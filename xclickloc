@@ -1,0 +1,376 @@
+From slehar@PARK.BU.EDU Tue Oct 10 07:48 EDT 1995
+From: slehar@PARK.BU.EDU
+Date: Tue, 10 Oct 1995 07:46:41 -0400
+To: cruthird@PARK.BU.EDU, guenther@PARK.BU.EDU, andy@cma.mgh.harvard.edu,
+        krishna@speech.mit.edu, bradski@PARK.BU.EDU, lesher@PARK.BU.EDU
+Subject: xclickloc
+Content-Type: text
+Content-Length: 12280
+X-Lines: 364
+Status: RO
+
+
+Here is  my program   "xclickloc"  for measuring  locations and  sizes
+anywhere on the screen.  It opens a little window with...
+
+  orig: (325, 224)
+  size: (256, 128)
+
+if  you click the left  mouse anywhere in  the screen, the orig: field
+shows the screen location in global  coordinates (relative to the root
+window), and if you DRAG the left  mouse, a rubber-band rectangle will
+appear, and the   size:  field shows  the width  and  height of   that
+rectangle.
+
+The program  was tricky because it has  to "grab" the pointer from all
+other windows on the  screen, and it has  to query the window tree  to
+find the global  coordinates of its  own window to compute  the proper
+offset.
+
+The program must be compiled (on the CNS system) by...
+
+   cc -o xclickloc xclickloc.c -lX11
+
+......................................................................   
+I developed this  program in  order  to help me  paste bitmap pictures
+into my web page, after discovering that  bitmap (.xbm) images come up
+***MUCH*** faster than (.gif) images do.
+
+Here's how it is done:
+
+1: Display your image anwhere on the screen, and use xwd (x window
+   dump) to get the image
+
+  xwd > image.xwd
+
+2: Convert to  pnm format using xwdtopnm.   The "n" in pnm means "any"
+   of {bitmap  | grayscale |  color}, so  depending on  the input data
+   format, xwdtopnm will automatically decide whether to write a {.pbm
+   | .pgm |  .ppm} file respectively.  If you   do xwd on a  grayscale
+   monitor xwdtopnm will automatically output a .pgm file.
+
+  cat image.xwd | xwdtopnm > image.pgm
+
+3: Run xclickloc to find the origin & dimensions of  the region of the
+   window which you would like to cut out, and then  run pnmcut to cut
+   the corresponding region from the .pgm file.
+
+  cat image.pgm | pnmcut <xorg> <yorg> <width> <height> > cut.pgm
+
+4: Convert to .gif format to make it viewable by xv
+
+  cat cut.pgm > ppmtogif > cut.gif
+
+5: Use xv to convert the .gif image to a .xbm image
+
+  xv cut.gif
+  SAVE
+    filename: cut.xbm
+    colors: bw/dithered
+    Format: X11 bitmap
+ 
+6: Now you are ready to insert the bitmap into your web page...
+
+    <IMG SRC="cut.xbm">
+
+If you can figure a quicker way  to do this, please let  me know!  For
+example,  if you  could coerce xwdtopnm   to output a  .xbm file, that
+would save a lot of trouble!
+
+	Steve
+
+======================================================================
+   xclickloc.c
+======================================================================
+#include <stdio.h>
+#include <X11/Xlib.h>
+#include <X11/Xutil.h>
+#include <X11/Xatom.h>
+#include <X11/keysym.h>
+#include <X11/keysymdef.h>
+#include <X11/cursorfont.h>
+
+#define CTRLC		03
+#define	TRUE	1
+#define FALSE	0
+
+/**** window structure ****/
+typedef struct{
+    Display 		*display;
+    Window 		window;
+    int			xsize,ysize;
+    XSizeHints 		hint;
+    XWMHints 		xwmh;
+    int 		depth,screen;
+    GC 			black,white,flip;
+    XFontStruct 	*font_struct;
+    unsigned long	charwidth, charheight;
+} xwindow_type;
+
+/*************************************************************************/
+/**	xclickloc.c					     		**/
+/** Steve Lehar (slehar@cns.bu.edu) Oct 1995				**/
+/*************************************************************************/
+main(argc,argv)
+int argc;
+char **argv;
+{
+  int i,j,xpos=-1,ypos=-1,xsize=120,ysize=50,done=0;
+  int xloc,yloc,status;
+  char text[10];
+  int textcount;
+  long eventmask;
+  XEvent event;
+  xwindow_type *xwindow;
+  KeySym key;
+  XComposeStatus cs;
+  unsigned int border_width,depth;
+  Window root,parent,*children;
+  unsigned int nchildren;
+  int parent_xpos,parent_ypos,parent_xsize,parent_ysize;
+  int box_xorg=0,box_yorg=0;
+  unsigned int box_width=0,box_height=0;
+
+  /**** open x window ****/
+  eventmask = 
+    ButtonPressMask | KeyPressMask | ButtonMotionMask | ExposureMask;
+  xwindow = (xwindow_type*)malloc(sizeof(xwindow_type));
+  open_xwindow(xwindow,"",xpos,ypos,xsize,ysize,"xclickloc",eventmask);
+
+  /**** event loop ****/
+  done = 0;
+  while(!done){
+    
+    /**** read next event ****/
+    XNextEvent(xwindow->display, &event);
+    
+    /**** process events ****/
+    switch(event.type){
+      
+      /**** repaint window on exposure event ****/
+    case Expose:
+      if(event.xexpose.count == 0){
+	paint_screen(xwindow,box_xorg,box_yorg,box_width,box_height);
+      }
+
+      /**** get window hierarchy ****/
+      XQueryTree(xwindow->display, xwindow->window, &root, &parent,
+		 &children, &nchildren);
+
+      /**** get offset of window from parent (frame) window ****/
+      XGetGeometry(xwindow->display, xwindow->window, &root,
+		   &xpos,&ypos,&xsize,&ysize,
+		   &border_width,&depth);
+
+      /**** get offset of parent (frame) from root window ****/
+      XGetGeometry(xwindow->display, parent, &root,
+		   &parent_xpos,&parent_ypos,&parent_xsize,&parent_ysize,
+		   &border_width,&depth);
+
+      /**** grab pointer from all other windows ****/
+      XGrabPointer(xwindow->display,
+		   xwindow->window, FALSE,
+		   ButtonPressMask | ButtonReleaseMask | ButtonMotionMask,
+		   GrabModeAsync,GrabModeAsync,
+		   None,None,CurrentTime);
+
+      break;
+      
+      /**** process mouse button presses ****/
+    case ButtonPress:
+      xloc = event.xbutton.x + parent_xpos + xpos + border_width;
+      yloc = event.xbutton.y + parent_ypos + ypos + border_width;
+      box_xorg = xloc;
+      box_yorg = yloc;
+      paint_screen(xwindow,box_xorg,box_yorg,box_width,box_height);
+      break;
+      
+    case MotionNotify:
+      draw_box(xwindow,box_xorg,box_yorg,box_width,box_height);
+      xloc = event.xbutton.x + parent_xpos + xpos + border_width;
+      yloc = event.xbutton.y + parent_ypos + ypos + border_width;
+      box_width  = xloc - box_xorg;
+      box_height = yloc - box_yorg;
+      draw_box(xwindow,box_xorg,box_yorg,box_width,box_height);
+      paint_screen(xwindow,box_xorg,box_yorg,box_width,box_height);
+      break;
+
+    case ButtonRelease:
+      draw_box(xwindow,box_xorg,box_yorg,box_width,box_height);
+      box_width = box_height = 0;
+      break;
+
+      /**** check for control-c ****/
+    case KeyPress:
+      textcount = XLookupString(&event, text, 10, &key, cs);
+      if(text[0]==CTRLC) exit(0);
+      break;
+      
+    }
+  }
+
+  /**** ungrab pointer ****/
+  XUngrabPointer(xwindow->display,CurrentTime);
+
+  /**** close window and quit ****/
+  close_xwindow(xwindow);
+}
+
+/*************************************************************************/
+/**	draw_box							**/
+/*************************************************************************/
+draw_box(xwindow,x,y,width,height)
+xwindow_type *xwindow;
+int x,y;
+unsigned int width,height;
+{
+  /**** set foreground pixel value ****/
+  XSetForeground(xwindow->display, xwindow->flip,
+		 BlackPixel(xwindow->display,xwindow->screen));
+
+  /**** drawing on root window ****/
+  XSetSubwindowMode(xwindow->display, xwindow->flip, IncludeInferiors);
+
+  /**** draw the box ****/
+  XDrawRectangle(xwindow->display, 
+		 RootWindow(xwindow->display,xwindow->screen),
+		 xwindow->flip,x,y,width,height);
+}
+
+/*************************************************************************/
+/**	paint_screen							**/
+/*************************************************************************/
+paint_screen(xwindow,box_xorg,box_yorg,box_width,box_height)
+xwindow_type *xwindow;
+int box_xorg,box_yorg;
+unsigned int box_width,box_height;
+{
+  char text[80];
+
+  XClearWindow(xwindow->display,xwindow->window);
+  sprintf(text,"orig: (%3d, %3d)",box_xorg,box_yorg);
+  XDrawImageString(xwindow->display, xwindow->window, xwindow->black,
+		       5,20,text, strlen(text));
+  sprintf(text,"size: (%3d, %3d)",box_width,box_height);
+  XDrawImageString(xwindow->display, xwindow->window, xwindow->black,
+		       5,40,text, strlen(text));
+
+
+}
+
+#define BORDERWIDTH	1
+#define FONT            "-adobe-courier-bold-r-normal--*-100-*-*-*-*-iso8859-1"
+/*************************************************************************/
+/**	open_xwindow							**/
+/** arguments:								**/
+/**	struct xwindow_type *xwindow	xwindow structure		**/
+/**	int xpos,ypos			window position- negative value	**/
+/**					  means position with mouse	**/
+/**	int xsize,ysize			window dimensions		**/
+/**	char title[]			window and icon title		**/
+/**	long eventmask			event mask e.g. ButtonPressMask	**/
+/**                                			KeyPressMask	**/
+/**                                			ExposureMask	**/
+/**	Steve Lehar (slehar@park.bu.edu)				**/
+/**	Greg Lesher (lesher@park.bu.edu)				**/
+/*************************************************************************/
+open_xwindow(xwindow,displayname,xpos,ypos,xsize,ysize,title,eventmask)
+  xwindow_type *xwindow;
+  char displayname[];
+  int xpos,ypos,xsize,ysize;
+  char title[];
+  long eventmask;
+{
+  int i, j;
+  GC create_gc();
+
+  /**** open display and screen ****/
+  xwindow->display = XOpenDisplay(displayname);
+  if(xwindow->display == NULL){
+    printf("ERROR open_xwindow: can't open display %s\n",displayname);
+    exit(1);
+  }
+  xwindow->screen  = DefaultScreen(xwindow->display);
+  xwindow->depth   = DefaultDepth( xwindow->display, xwindow->screen);
+
+  /**** set window position and size hints for window manager ****/
+  xwindow->hint.x      = xpos;
+  xwindow->hint.y      = ypos;
+  xwindow->hint.width  = xsize;
+  xwindow->hint.height = ysize;
+  if (xpos < 0 || ypos < 0)
+    xwindow->hint.flags = ( PPosition | PSize);
+  else
+    xwindow->hint.flags = (USPosition | PSize);
+
+  /**** create the x window ****/
+  xwindow->window = XCreateSimpleWindow(xwindow->display, 
+		      DefaultRootWindow(xwindow->display),
+		      xwindow->hint.x,     xwindow->hint.y,
+		      xwindow->hint.width, xwindow->hint.height,
+		      BORDERWIDTH, 
+		      BlackPixel(xwindow->display,xwindow->screen),
+		      WhitePixel(xwindow->display,xwindow->screen));
+
+  XSetStandardProperties(xwindow->display, xwindow->window, title, title, 
+ 			 None, NULL, None, &xwindow->hint);
+
+  /**** make window sensitive selected events ****/
+  XSelectInput(xwindow->display, xwindow->window, eventmask);
+
+  /**** create graphics contexts (drawing colors & properties) ****/
+  xwindow->black = XCreateGC(xwindow->display, xwindow->window, 0, 0);
+  xwindow->white = XCreateGC(xwindow->display, xwindow->window, 0, 0);
+  xwindow->flip  = XCreateGC(xwindow->display, xwindow->window, 0, 0);
+
+  /**** set gc drawing functions ****/
+  XSetFunction(xwindow->display, xwindow->black, GXcopy);
+  XSetFunction(xwindow->display, xwindow->white, GXcopy);
+  XSetFunction(xwindow->display, xwindow->flip,  GXxor);
+
+  /**** set gc drawing colors ****/
+  XSetForeground(xwindow->display, xwindow->black,
+                     BlackPixel(xwindow->display,xwindow->screen));
+  XSetBackground(xwindow->display, xwindow->black,
+                     WhitePixel(xwindow->display,xwindow->screen));
+  XSetForeground(xwindow->display, xwindow->white,
+                     WhitePixel(xwindow->display,xwindow->screen));
+  XSetBackground(xwindow->display, xwindow->white,
+                     BlackPixel(xwindow->display,xwindow->screen));
+
+  /**** load font ****/
+  xwindow->font_struct = XLoadQueryFont(xwindow->display, FONT);
+  if(xwindow->font_struct == 0){
+    printf("font %s not found, using default\n",FONT);
+    xwindow->font_struct = XQueryFont(xwindow->display,XGContextFromGC(
+                    DefaultGC(xwindow->display,xwindow->screen)));
+  }else{
+    XSetFont(xwindow->display, xwindow->black, xwindow->font_struct->fid);
+    XSetFont(xwindow->display, xwindow->white, xwindow->font_struct->fid);
+    XSetFont(xwindow->display, xwindow->flip,  xwindow->font_struct->fid);
+  }
+
+  /**** get font character dimensions ****/
+  XGetFontProperty(xwindow->font_struct, XA_QUAD_WIDTH, &xwindow->charwidth);
+  XGetFontProperty(xwindow->font_struct, XA_CAP_HEIGHT, &xwindow->charheight);
+
+  /**** map window to screen (make it visible) ****/
+  XMapRaised(xwindow->display, xwindow->window);
+
+}
+
+
+/*************************************************************************/
+/**	close_xwindow							**/
+/**  Close the x window							**/
+/**	Steve Lehar (slehar@park.bu.edu)				**/
+/*************************************************************************/
+close_xwindow(xwindow)
+  xwindow_type *xwindow;
+{
+  XDestroyWindow(xwindow->display,xwindow->window);
+  XCloseDisplay(xwindow->display);
+}
+
+
+

@@ -1,0 +1,23 @@
+
+/*--------------------------------------------------------
+ * 
+ *  printstats - prints max and min for image data
+ *
+ *--------------------------------------------------------*/
+printstats(imgptr,imgsize) 
+float *imgptr;
+int	imgsize;
+{
+float	*tmpFloatPtr,*endFloatPtr,maxval,minval;
+
+    tmpFloatPtr = imgptr;
+    endFloatPtr = tmpFloatPtr + imgsize;
+    maxval = minval = *tmpFloatPtr++;
+    while (tmpFloatPtr < endFloatPtr) {
+      if(*tmpFloatPtr>maxval) maxval = *tmpFloatPtr;
+      if(*tmpFloatPtr<minval) minval = *tmpFloatPtr;
+      tmpFloatPtr++;
+      } /* while */
+    printf("Max: %g  Min: %g\n",maxval,minval);
+} /* printstats */
+
