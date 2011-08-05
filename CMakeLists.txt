@@ -63,12 +63,14 @@ add_library (util_lib image.c )
 # list of all .c files in this directory that we want to compile:
 set (FILES
   copy
+  cutvim
   plothist
   histogram
   printpoint
   makevim
   set_points
   fixContourFiles
+  imagediff
   )
 
 foreach (FILE ${FILES})

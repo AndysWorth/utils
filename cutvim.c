@@ -45,7 +45,7 @@ char **argv;
   process_img(img2,argc,argv);
 
   if(is_arg("-o",argc,argv)) write_img(   img2);
-  if(is_arg("-d",argc,argv)) xdisplay_img(img2,stringval("-d",argc,argv));
+  //if(is_arg("-d",argc,argv)) xdisplay_img(img2,stringval("-d",argc,argv));
 }
 /*********************************************************/
 /**	cut image					**/

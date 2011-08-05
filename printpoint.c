@@ -32,12 +32,24 @@ int	c,r,s;
 {
 int	colsize,rowsize;
 float	theval;
+int     thebyteval;
 
   colsize = img1->xsize;
   rowsize = img1->ysize;
 
-  theval = AREF3(img1->data,s,r,c,rowsize,colsize);
-  printf("c %3d  r %3d  s %3d = %g\n",c,r,s,theval);
+  if((img1->type == IMAGE) || (img1->type == FILTER)) {
+    theval = AREF3(img1->data,s,r,c,rowsize,colsize);
+    printf("c %3d  r %3d  s %3d = %f\n",c,r,s,theval);
+  }
+  else if(img1->type == BYTE) {
+    thebyteval = AREF3(img1->byte,s,r,c,rowsize,colsize);
+    printf("c %3d  r %3d  s %3d = %d\n",c,r,s,thebyteval);
+  }
+  else if(img1->type == BRAIN) {
+    thebyteval = AREF3((unsigned short*)(img1->byte),s,r,c,rowsize,colsize);
+    printf("c %3d  r %3d  s %3d = %d\n",c,r,s,thebyteval);
+  }
+
 
 } /* print_point */
 

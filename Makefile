@@ -61,11 +61,14 @@ SOURCES 	= image.c
 EXEC_SOURCES 	= \
 	copy.c \
 
+
+#	copy.c cutvim.c \
+
 #	addlnoise.c addnoise.c append.c convolve.c copy.c gtrsimg.c \
 #	img2eps.c intensity.c linevim.c makebox.c makefilt.c makevim.c \
 #	normimg.c plothist.c printimg.c rampline.c sobel.c sobel_hist.c \
 #	trsimg.c vim2bim.c vim2math.c fftvim.c chg_img_vals.c histogram.c \
-#	read_foreign.c cutvim.c
+#	read_foreign.c 
 
 NOTINCLUDED	= \
 	sumz.c maxz.c checkvim.c img_zoom_nmr.c img_tx_sub.c \
@@ -81,7 +84,7 @@ NOTINCLUDED	= \
 # version (if any) in $F_BIN_PATH/old.
 #
 #INSTALLABLES 	= convolve subtract img2eps addlnoise copy
-INSTALLABLES 	= copy
+INSTALLABLES 	= copy 
 
 # Shell Scripts
 # "make" copies them into $TEMP_PATH and makes them executable.  Shell

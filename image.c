@@ -1172,8 +1172,7 @@ char file[];
 /* --------------------
            .bshort			read as BRAIN (16 bit) image
    -------------------- */
-  else if ( (strcmp(strrchr(file,'.'),".bshort") == 0) || 
-            (strcmp(strrchr(file,'.'),".bushort") == 0)){ 
+  else if  (strcmp(strrchr(file,'.'),".bshort") == 0) {
     converting_file=-1;
     /* it has a header in a separate file so read it */
     sprintf(hdrname,"%s.hdr",basename);
@@ -1181,8 +1180,33 @@ char file[];
     fscanf(hfp,"%d %d %d %d",&hrows,&hcols,&himages,&hbyteswap);
     fclose(hfp);
 
-    sprintf(img->filename,"%s.img",basename);
+    sprintf(img->filename,"%s.bshort",basename);
     sprintf(img->comment,"MGH-NMR .bshort image");
+    img->type = BRAIN;  /* this is a 16 bit file with a header */
+    img->xsize = hcols;
+    img->ysize = hrows;
+    img->zsize = himages;
+
+    /* now pretend like we just read the header */
+    xsize = img->xsize;
+    ysize = img->ysize;
+    zsize = img->zsize;
+    type  = img->type;
+    } /* .bshort image */
+
+/* --------------------
+           .bushort			read as BRAIN (16 bit) image
+   -------------------- */
+  else if (strcmp(strrchr(file,'.'),".bushort") == 0){
+    converting_file=-1;
+    /* it has a header in a separate file so read it */
+    sprintf(hdrname,"%s.hdr",basename);
+    hfp= fopen(hdrname,"r");
+    fscanf(hfp,"%d %d %d %d",&hrows,&hcols,&himages,&hbyteswap);
+    fclose(hfp);
+
+    sprintf(img->filename,"%s.bushort",basename);
+    sprintf(img->comment,"MGH-NMR .bushort image");
     img->type = BRAIN;  /* this is a 16 bit file with a header */
     img->xsize = hcols;
     img->ysize = hrows;
