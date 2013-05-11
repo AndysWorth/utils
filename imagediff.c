@@ -123,17 +123,23 @@ char *labelFileName,*outputFileName;
   // save .csv file with voxel counts and names
   if(outputFileName != 0) {
 
+    //printf("IN imagediff: starting count\n");
+
     // ----------------------------------------------------------
-    // Count voxel values
+    // Count occurance of voxel values, overlap statistics
     long all1Labels[65536];
     long all2Labels[65536];
+    long sameLabel[65536];
     char* allNames[65536];
     int ii;
     for (ii=0; ii<65536; ii++) {
       all1Labels[ii] = 0;
       all2Labels[ii] = 0;
-      allNames[ii] = 0;
+      sameLabel[ii]  = 0;
+      allNames[ii]   = 0;
     } // for ii
+
+    //printf("IN imagediff: doing count\n");
 
     unsigned short *s1Ptr = (unsigned short *)img1->byte;
     unsigned short *endPtr = s1Ptr + xsize*ysize*zsize;
@@ -141,13 +147,20 @@ char *labelFileName,*outputFileName;
     while (s1Ptr < endPtr) {
       all1Labels[*s1Ptr]++;
       all2Labels[*s2Ptr]++;
+      if(*s1Ptr == *s2Ptr) {
+        sameLabel[*s1Ptr]++;
+      }
       s1Ptr++;
       s2Ptr++;
     } // while
 
+    //printf("IN imagediff: done with main count loop\n");
+
     // If label file was given, open it
     FILE * lf;
     if(labelFileName != 0) {
+      //printf("IN imagediff: label file Name is not zero, it is\n%s\n",
+      //labelFileName);
       if(!(lf = fopen(labelFileName, "rb"))) {
         (void)fprintf(stderr,"ERROR reading file \"%s\"\n%s\n",
                         labelFileName,strerror(errno));
@@ -155,17 +168,27 @@ char *labelFileName,*outputFileName;
       } // if error
       char line[80];
       int lineNum=0;
+      //printf("IN imagediff: reading lines\n");
       while(fgets(line, 80, lf) != NULL) {
         int val;
         char roiname[80];
-	if (lineNum>1) { // skip lines 0 and 1
-          sscanf(line, "%d %s", &val,roiname);
+	if (lineNum>3) { // skip lines 0 and 1
+	  int numAssigned;
+          //printf("IN imagediff: going to read line %d\n",lineNum);
+          numAssigned = sscanf(line, "%d %s", &val,roiname);
+          //printf("IN imagediff: got val %d roiname %s\n",val,roiname);
           allNames[val] = strdup(roiname);
+          //printf("IN imagediff: read line %d, assinged %d, val %d, roiname %s\n",
+	   //     lineNum,numAssigned,val,roiname);
 	  }
         lineNum++;
       } // while
+      //printf("IN imagediff: done reading lines\n");
       fclose(lf);
+      //printf("IN imagediff: done closing\n");
     } // if label file given
+
+    //printf("IN imagediff: opening output file for count\n");
 
     // Open output file 
     FILE * of;
@@ -175,15 +198,17 @@ char *labelFileName,*outputFileName;
       exit(-1);
     } // if error
 
-    fprintf(of,"ROI name,vox#,a=# in %s,b=# in %s,a-b,(a-b)/a\n", img1->filename, 
+    fprintf(of,"ROI name,vox#,a=# in %s,b=# in %s,a-b,(a-b)/a,# a=b,Dice's\n", img1->filename, 
                                              img2->filename);
     int cvsline=2;
     for(ii=0; ii<65536; ii++) {
       if(allNames[ii]!=0) { // if there is a name
         if( (all1Labels[ii]!=0) || (all2Labels[ii]!=0)) {
-          fprintf(of,"%s,%d,%ld,%ld,=C%d-D%d,=E%d/C%d\n",allNames[ii],ii,
-	                              all1Labels[ii],all2Labels[ii],
-				      cvsline,cvsline,cvsline,cvsline);
+          fprintf(of,"%s,%d,%ld,%ld,=C%d-D%d,=E%d/C%d,%ld,=2*G%d/(C%d+D%d)\n",
+	            allNames[ii],ii,
+	            all1Labels[ii],all2Labels[ii],
+	            cvsline,cvsline,cvsline,cvsline,
+		    sameLabel[ii], cvsline,cvsline,cvsline);
 	cvsline++;
         }  // if at least 1 number is non-zero
 	//else
@@ -216,5 +241,7 @@ char *labelFileName,*outputFileName;
     tmp1ShortPtr++;
     tmp2ShortPtr++;
   } // while
+
+    //printf("IN imagediff: done doing it\n");
 
 } // do_it

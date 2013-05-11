@@ -12,6 +12,7 @@
 /**	**/
 /**	-skip val	number of bytes header to skip	**/
 /**	-bpp  val	number of bytes per pixel	**/
+/**	-sbpp2     	load signed 2 byte image 	**/
 /**	-shr  val	number of bits to shift right  	**/
 /**	-shl  val	number of bits to shift left	**/
 /**	-and  val	number to AND each pixel with	**/
@@ -26,6 +27,7 @@
 /**	-f		convert output to float image	**/
 /*********************************************************/
 #include "maineye.h"
+#include <stdlib.h>
 main(argc,argv)
 int argc;
 char **argv;
@@ -34,7 +36,7 @@ char **argv;
   int intval();
   char *stringval();
   float floatval();
-  int xsize, ysize, skip=0, bpp=1, shr=0, shl=0;
+  int xsize, ysize, skip=0, bpp=1, sbpp2=0, shr=0, shl=0;
   int zsize;
   long and;
 
@@ -44,6 +46,7 @@ char **argv;
   zsize = intval("-z",argc,argv);
   if(is_arg("-skip",argc,argv)) skip = intval("-skip",argc,argv);
   if(is_arg("-bpp",argc,argv))  bpp  = intval("-bpp", argc,argv);
+  if(is_arg("-sbpp2",argc,argv)) sbpp2  = 1;
   if(is_arg("-shr",argc,argv))  shr  = intval("-shr", argc,argv);
   if(is_arg("-shl",argc,argv))  shl  = intval("-shl", argc,argv);
   if(is_arg("-and",argc,argv))	and  = intval("-and", argc,argv);
@@ -54,7 +57,7 @@ char **argv;
 		          BYTE, xsize, ysize, zsize);
 
   /**** read foreign image ****/
-  read_foreign(img,stringval("-i",argc,argv),xsize,ysize,zsize,skip,bpp,shr,shl,and);
+  read_foreign(img,stringval("-i",argc,argv),xsize,ysize,zsize,skip,bpp,sbpp2,shr,shl,and);
 
   /**** process the image ****/
   process_img(img,argc,argv);
@@ -67,21 +70,23 @@ char **argv;
 /**	read foreign					**/
 /** reads an image file in a foreign format		**/
 /*********************************************************/
-read_foreign(img, infile, xsize, ysize, zsize, skip, bpp, shr, shl, and)
+read_foreign(img, infile, xsize, ysize, zsize, skip, bpp, sbpp2, shr, shl, and)
 image_type *img;
 char infile[];
-int xsize, ysize, zsize, bpp, shr, shl;
+int xsize, ysize, zsize, bpp, sbpp2, shr, shl;
 long and;
 {
   register int x,y,z;
   FILE *fp;
   char *buff,*cbuff;
+  short *usbuff;
+  float *fbuff;
   unsigned short *sbuff;
   unsigned int *ibuff;
   int nitems;
 
   /**** allocate header space ****/
-  buff = (char *)malloc(skip*sizeof(char));
+  buff = (char *)malloc((size_t)skip*sizeof(char));
   if(img==NULL)printf("ERROR in read_foreign: cannot allocate image\n");
 
   /**** open input file ****/
@@ -98,8 +103,28 @@ long and;
       printf("WARNING read_foreign: trouble skipping header\n");
   }
 
+  /**** read signed short data and convert to float ****/
+  if(sbpp2 == 1){
+    usbuff = (short *)malloc(xsize*ysize*zsize*sizeof(short));
+    fread(usbuff, sizeof(short), xsize*ysize*zsize, fp); /* read all images */
+    fbuff = (float *)malloc(xsize*ysize*zsize*sizeof(float));
+    for(z=0;z<zsize;z++){
+      for(y=0;y<ysize;y++){
+        for(x=0;x<xsize;x++){
+          AREF3(fbuff,z,y,x,ysize,xsize) = 
+	    (float)AREF3(usbuff,z,y,x,ysize,xsize);
+        } /* for x */
+      } /* for y */
+    } /* for z */
+    free(usbuff);
+    free(img->byte);
+    img->byte = 0;
+    img->data = fbuff;
+    img->type = IMAGE;
+  } /* if */
+
   /**** read char data ****/
-  if(bpp == 1){
+  else if(bpp == 1){
     for(z=0;z<zsize;z++){
       cbuff = (char *)malloc(xsize*ysize*sizeof(char));
       fread(cbuff, 1, xsize*ysize, fp); /* read one image at a time */
@@ -111,7 +136,7 @@ long and;
         } /* for x */
       } /* for y */
     } /* for z */
-  } /* if */
+  } /* else if */
 
   /**** read short data ****/
   else if(bpp == 2){

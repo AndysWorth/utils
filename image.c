@@ -105,6 +105,7 @@ char *argv[];
     if(is_arg("-TM",argc,argv)) Thresh_Max_img( img,floatval("-TM",argc,argv));
     if(is_arg("-m",argc,argv)) scale_img(   img,floatval("-m",argc,argv));
     if(is_arg("-k",argc,argv)) addk_img(    img,floatval("-k",argc,argv));
+    if(is_arg("-int",argc,argv)) addint_img(img,intval("-int",argc,argv));
     if(is_arg("-a",argc,argv)) fabs_img(    img);
     if(is_arg("-s",argc,argv)) saturate_img(img,floatval("-s",argc,argv));
     if(is_arg("-u",argc,argv)) unbias_img(img,floatval("-u",argc,argv));
@@ -127,6 +128,8 @@ char *argv[];
     if(is_arg("-elo",argc,argv) && is_arg("-ehi",argc,argv))
       equalize1_img(img, floatval("-elo",argc,argv),
 		         floatval("-ehi",argc,argv));
+    if(is_arg("-fliplr",argc,argv))
+      flipLeftRight(img);
   }
 
   if(is_arg("-autocrop",argc,argv)) {
@@ -199,6 +202,39 @@ float k;
     }
   }
 }
+
+/*********************************************************/
+/**	addint image					**/
+/** adds a constant value to an image			**/
+/*********************************************************/
+addint_img(img,k)
+image_type *img;
+int k;
+{
+  register int x,y,z,xsize,ysize,zsize;
+
+  /**** initialize ****/
+  if(img==NULL){printf("ERROR addint_img: img=NULL\n"); exit(1);}
+  xsize = img->xsize;
+  ysize = img->ysize;
+  zsize = img->zsize;
+
+  /**** add constant ****/
+  if(img->type == BRAIN ){
+    for(z=0;z<zsize;z++){
+      for(y=0;y<ysize;y++){
+	for(x=0;x<xsize;x++){
+	  AREF3(img->byte,z,y,x,ysize,xsize) += k;
+	}
+      }
+    }
+  }else if(img->type == VECTOR){
+    for(x=0;x<vec_len(img);x++){
+      *(img->data + x) += k;
+    }
+  }
+}
+
 
 /*********************************************************/
 /**	check_img					**/
@@ -355,6 +391,48 @@ image_type *img;
   } /* for jindex */
 
 }
+
+/*********************************************************/
+/**	flipLeftRight					**/
+/** copies left side to right side of image and r->l    **/
+/*********************************************************/
+flipLeftRight(img)
+image_type *img;
+{
+  register int x,y,z,xsize,ysize,zsize;
+  float tempValue;
+  int halfxsize, antix;
+
+  printf("flippy!\n");
+
+  /****    check   ****/
+  if(img==NULL){printf("ERROR flipLeftRight: img=NULL\n"); exit(1);}
+  if(img->type != IMAGE) {
+    printf("ERROR flipLeftRight: I only understand floating point!\n"); 
+    exit(1);
+  }
+
+  /**** initialize ****/
+  xsize = img->xsize; // columns
+  ysize = img->ysize; // rows
+  zsize = img->zsize; // slices
+
+  halfxsize = xsize / 2;  // integer division!
+
+  /**** do the flippy flip left to right ****/
+  for(z=0;z<zsize;z++){
+    for(y=0;y<ysize;y++){
+      for(x=0;x<halfxsize;x++){
+	antix = xsize-1-x;
+        tempValue = AREF3(img->data,z,y,x,ysize,xsize);
+        AREF3(img->data,z,y,x,ysize,xsize) =
+          AREF3(img->data,z,y,antix,ysize,xsize);
+        AREF3(img->data,z,y,antix,ysize,xsize) = tempValue;
+      }
+    }
+  }
+}
+
 
 /*********************************************************/
 /**	convert_img					**/
@@ -1059,6 +1137,9 @@ char file[];
   int converting_file=0;
   float *tmpFloatPtr;
   unsigned short *newShortPtr,*tmpShortPtr,*endShortPtr;
+  short *newSShortPtr; /* signed short */
+  short *tmpSShortPtr,*endSShortPtr;
+  short maxSShort,minSShort;
 
   /**** allocate space for header ****/
   img = (image_type*)malloc(sizeof(image_type)); 
@@ -1170,7 +1251,7 @@ char file[];
     } /* .buchar image */
 
 /* --------------------
-           .bshort			read as BRAIN (16 bit) image
+           .bshort		read as SSHORT (signed 16 bit) image
    -------------------- */
   else if  (strcmp(strrchr(file,'.'),".bshort") == 0) {
     converting_file=-1;
@@ -1182,7 +1263,7 @@ char file[];
 
     sprintf(img->filename,"%s.bshort",basename);
     sprintf(img->comment,"MGH-NMR .bshort image");
-    img->type = BRAIN;  /* this is a 16 bit file with a header */
+    img->type = SSHORT;  /* is a signed 16 bit file with a header */
     img->xsize = hcols;
     img->ysize = hrows;
     img->zsize = himages;
@@ -1262,7 +1343,6 @@ char file[];
     if (strcmp(file,"-") != 0) {
       if((strcmp(strrchr(file,'.'),".img") != 0) &&
          (strcmp(strrchr(file,'.'),".ged") != 0) &&
-         (strcmp(strrchr(file,'.'),".bshort") != 0) &&
          (strcmp(strrchr(file,'.'),".bushort") != 0) &&
          (strcmp(strrchr(file,'.'),".MR") != 0)){
 	printf("ERROR read_img: image type %d file ext %s mismatch\n",
@@ -1297,6 +1377,43 @@ char file[];
     img->maxval = maxShort;
     img->minval = minShort;
     } /* if BRAIN */
+
+  else if(img->type == SSHORT){
+
+    /**** check file type & extension (except if "-" is given) ****/
+    if (strcmp(file,"-") != 0) {
+      if(strcmp(strrchr(file,'.'),".bshort") != 0) {
+	printf("ERROR read_img: image type %d file ext %s mismatch\n",
+			img->type,strrchr(file,'.'));
+	exit(1);
+        }		
+      }
+    /**** allocate data ****/
+    newSShortPtr = 
+	(short*)malloc(xsize*ysize*zsize*sizeof(short));
+    if(newSShortPtr==NULL)printf("ERROR in read_img: cannot allocate data\n");
+    img->byte = (unsigned char *)newSShortPtr; 
+    /* it is really a pointer to signed short */
+
+    /**** read data ****/
+    nitems = fread(newSShortPtr,sizeof(short),xsize*ysize*zsize,fp);
+    if(nitems != xsize*ysize*zsize)
+      printf("WARNING read_img: fread %d %d item count mismatch\n",
+        nitems, xsize*ysize*zsize);
+
+    /* set max and min */
+    tmpSShortPtr = newSShortPtr;
+    endSShortPtr = tmpSShortPtr + xsize*ysize*zsize;
+    maxSShort = *tmpSShortPtr;
+    minSShort = maxSShort;
+    while (tmpSShortPtr < endSShortPtr) {
+      if(*tmpSShortPtr<minSShort) minSShort=*tmpSShortPtr;
+      if(*tmpSShortPtr>maxSShort) maxSShort=*tmpSShortPtr;
+      tmpSShortPtr++;
+      } /* while */
+    img->maxval = maxSShort;
+    img->minval = minSShort;
+    } /* if SSHORT */
 
   /**** if image type or filter type ****/
   else if(img->type == IMAGE || img->type == FILTER){
@@ -2446,7 +2563,7 @@ int xsizeOut, ysizeOut, zsizeOut;
 unsigned char *ucPtr, *endPtr;
 
   /**** initialize ****/
-  if(imgIn==NULL){printf("ERROR addk_img: imgIn=NULL\n"); exit(1);}
+  if(imgIn==NULL){printf("ERROR autocrop_img: imgIn=NULL\n"); exit(1);}
   xsize = imgIn->xsize;
   ysize = imgIn->ysize;
   zsize = imgIn->zsize;
@@ -2532,7 +2649,7 @@ unsigned short newVal,oldVal;
 unsigned short * ucPtr;
 
   /**** initialize ****/
-  if(imgIn==NULL){fprintf(stderr,"ERROR addk_img: imgIn=NULL\n"); exit(1);}
+  if(imgIn==NULL){fprintf(stderr,"ERROR mapOldToNew_img:imgIn=NULL\n");exit(1);}
   xsize = imgIn->xsize;
   ysize = imgIn->ysize;
   zsize = imgIn->zsize;

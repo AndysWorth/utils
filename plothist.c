@@ -12,7 +12,7 @@
 /**	-num_bins int	number of bins of histogram 	**/
 /**	-add_hist  	also print sum of points in bin/total points **/
 /**     -doEachNotAllImges   histo each image plane separately **/
-/**     -doScale        scale data instead of raw       **/
+/**     -noScale        don't scale data, instead use raw **/
 /**							**/
 /*********************************************************/
 #include "maineye.h"
@@ -29,7 +29,7 @@ char **argv;
   int num_bins;
   float max_lim;
   int doEachNotAllImges;
-  int doScale;
+  int noScale;
 
   /**** check the image ****/
   img = read_img(stringval("-i",argc,argv));
@@ -49,29 +49,30 @@ char **argv;
     doEachNotAllImges = 1;
     }
   else doEachNotAllImges = 0; // do All not each
-  if(is_arg("-doScale",argc,argv)) 
-   doScale = 1;
-  else doScale = 0;
+  if(is_arg("-noScale",argc,argv)) 
+   noScale = 1;
+  else noScale = 0;
 
-  plothist(img,"Histogram",num_bins,max_lim,doEachNotAllImges,doScale);
+  plothist(img,"Histogram",num_bins,max_lim,doEachNotAllImges,noScale);
 }
 
 /*********************************************************/
 /**	plothist					**/
 /** prints a histogram and checks the image header file	**/
 /*********************************************************/
-plothist(img,str,num_bins,max_lim,doEachNotAllImges,doScale)
+plothist(img,str,num_bins,max_lim,doEachNotAllImges,noScale)
 image_type *img;
 char str[];
 int num_bins;
 float max_lim;
 int doEachNotAllImges;
-int doScale;
+int noScale;
 {
 register	float temp;
 float		tmax, tmin;
 int		x, y, z, i, *hist,index, num_binned=0;
 short		itemp;
+unsigned short	uitemp;
 int		numvals;
 float		sumhist;
 
@@ -83,7 +84,8 @@ float		sumhist;
   if(img->type == IMAGE)  fprintf(stderr,"IMAGE\n");
   if(img->type == FILTER) fprintf(stderr,"FILTER\n");
   if(img->type == BYTE)   fprintf(stderr,"BYTE\n");
-  /* if(img->type == BRAIN)  fprintf(stderr,"BRAIN\n"); */
+  if(img->type == BRAIN)  fprintf(stderr,"BRAIN (unsigned 16 bit int)\n");
+  if(img->type == SSHORT) fprintf(stderr,"SSHORT (signed  16 bit int)\n");
   fprintf(stderr,"xsize:    %d\n",img->xsize);
   fprintf(stderr,"ysize:    %d\n",img->ysize);
   fprintf(stderr,"zsize:    %d\n",img->zsize);
@@ -100,6 +102,16 @@ float		sumhist;
         if (img->type == BYTE) {
           itemp = AREF3(img->byte,z,y,x,img->ysize,img->xsize);
 	  temp = 1.0 * itemp;
+	  } /* if */
+        else if (img->type == BRAIN) {
+          unsigned short * sPtr = (unsigned short *)img->byte;
+          uitemp = AREF3(sPtr,z,y,x,img->ysize,img->xsize);
+	  temp = 1.0 * uitemp;
+	  } /* if */
+        else if (img->type == SSHORT) {
+          short * ssPtr = (short *)img->byte;
+          uitemp = AREF3(ssPtr,z,y,x,img->ysize,img->xsize);
+	  temp = 1.0 * uitemp;
 	  } /* if */
         else
           temp = AREF3(img->data,z,y,x,img->ysize,img->xsize);
@@ -133,13 +145,23 @@ float		sumhist;
             itemp = AREF3(img->byte,z,y,x,img->ysize,img->xsize);
 	    temp = 1.0*itemp;
 	    }
+          else if (img->type == BRAIN) {
+            unsigned short * sPtr = (unsigned short *)img->byte;
+            itemp = AREF3(sPtr,z,y,x,img->ysize,img->xsize);
+	    temp = 1.0 * itemp;
+	    } /* if */
+          else if (img->type == SSHORT) {
+            short * ssPtr = (short *)img->byte;
+            uitemp = AREF3(ssPtr,z,y,x,img->ysize,img->xsize);
+	    temp = 1.0 * uitemp;
+	    } /* if */
           else {
             temp = AREF3(img->data,z,y,x,img->ysize,img->xsize);
 	    }
 	  index = (int)((num_bins)*(temp-tmin)/(tmax-tmin));
 	  if (index==num_bins) index--;
 	  if (index>num_bins) 
-            fprintf(stderr,"ignoring value>max_lim: %g\n",temp);
+            fprintf(stderr,"ignoring value: %g bin: %d\n",temp,index);
 	  else {
 	    hist[index]++;
 	    num_binned++;
@@ -167,16 +189,26 @@ float		sumhist;
             itemp = AREF3(img->byte,z,y,x,img->ysize,img->xsize);
 	    temp = 1.0*itemp;
 	    }
+          else if (img->type == BRAIN) {
+            unsigned short * sPtr = (unsigned short *)img->byte;
+            itemp = AREF3(sPtr,z,y,x,img->ysize,img->xsize);
+	    temp = 1.0 * itemp;
+	    } /* if */
+          else if (img->type == SSHORT) {
+            short * ssPtr = (short *)img->byte;
+            uitemp = AREF3(ssPtr,z,y,x,img->ysize,img->xsize);
+	    temp = 1.0 * uitemp;
+	    } /* if */
           else {
             temp = AREF3(img->data,z,y,x,img->ysize,img->xsize);
 	    }
-	  if (doScale)
-	    index = (int)((num_bins)*(temp-tmin)/(tmax-tmin));
-	  else
+	  if (noScale)
 	    index = (int)temp;
+	  else
+	    index = (int)((num_bins)*(temp-tmin)/(tmax-tmin));
 	  if (index==num_bins) index--;
 	  if (index>num_bins) 
-            fprintf(stderr,"ignoring value>max_lim: %g\n",temp);
+            fprintf(stderr,"ignoring value: %g bin: %d\n",temp,index);
 	  else {
 	    hist[index]++;
 	    num_binned++;
@@ -185,10 +217,10 @@ float		sumhist;
         } // for y
       } // for z
     for(i=0; i<num_bins; i++) {
-      if (doScale)
-        printf("%g\t%5d\n",((i*1.0)+0.5)/(num_bins)*(tmax-tmin)+tmin,hist[i]);
-      else
+      if (noScale)
         printf("%d\t%5d\n",i,hist[i]);
+      else
+        printf("%g\t%5d\n",((i*1.0)+0.5)/(num_bins)*(tmax-tmin)+tmin,hist[i]);
       } // for i
     fprintf(stderr,"Number of values binned: %d\n",num_binned);
     } // else do histogram over all images at once not each image

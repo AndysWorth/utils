@@ -40,6 +40,7 @@
 #define FILTER	2  // floating point (uses *data below)
 #define BYTE	3  // 1 byte int (uses *byte below)
 #define BRAIN	10  /* MGH-CMA MR Image = 256*256*16 (.img) */
+#define SSHORT	11  /* signed short (.bshort) */
   /* BRAIN is not equivilent to a BYTE file but this pointer is stored in
      the "byte" field below */
 #define VECTOR	4

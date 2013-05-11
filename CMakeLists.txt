@@ -71,6 +71,7 @@ set (FILES
   set_points
   fixContourFiles
   imagediff
+  read_foreign
   )
 
 foreach (FILE ${FILES})
