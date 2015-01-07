@@ -1,0 +1,5 @@
+ROI name,vox#,a=# in testImage1b.bushort,b=# in testImage2b.bushort,a-b,(a-b)/a,# a=b,Dice's
+Unknown,0,19996,19996,=C2-D2,=E2/C2,19996,=2*G2/(C2+D2)
+Left-Cerebral-Exterior,1,1,1,=C3-D3,=E3/C3,1,=2*G3/(C3+D3)
+Left-Cerebral-White-Matter,10,1,1,=C4-D4,=E4/C4,1,=2*G4/(C4+D4)
+Left-Cerebral-Cortex,1000,1,0,=C5-D5,=E5/C5,0,=2*G5/(C5+D5)
