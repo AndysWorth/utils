@@ -1,3 +1,32 @@
+void addk_img();
+void addint_img();
+void swap_bytes();
+void flipLeftRight();
+void convert_img();
+void equalize_img();
+void equalize1_img();
+void normalize_img();
+void normfilt();
+void fabs_img();
+void filterize_vec();
+void grossmoid_img();
+void cube_img();
+void imagize_vec();
+void logistic_img();
+void log_img();
+void saturate_img();
+void scale_img();
+void unbias_img();
+void thresh_img();
+void Thresh_img();
+void Thresh_Max_img();
+void vectorize_img();
+void zoom_img();
+void autocrop_img();
+void mapOldToNew();
+void set_img_box();
+int vec_len();
+
 /*****************************************************************/
 /**		IMAGE MANIPULATION ROUTINES			**/
 /** The following set of routines perform image manipulation	**/
@@ -16,7 +45,7 @@ unsigned short * readValueMap(char * fname);
 /**	intval							**/
 /** returns the int value of the argument indexed by index+1	**/
 /*****************************************************************/
-intval(str,argc,argv)
+int intval(str,argc,argv)
 char str[];
 int argc;
 char *argv[];
@@ -72,6 +101,7 @@ char *argv[];
 /** determines wether a command line argument exists in the	**/
 /** form of str.						**/
 /*****************************************************************/
+int
 is_arg(str,argc,argv)
 char str[];
 int argc;
@@ -87,6 +117,7 @@ char *argv[];
 /*****************************************************************/
 /**	process_img						**/
 /*****************************************************************/
+void
 process_img(img,argc,argv)
 image_type *img;
 int argc;
@@ -123,7 +154,7 @@ char *argv[];
     if(is_arg("-normfilt",argc,argv)) normfilt(img);
     if(is_arg("-elo",argc,argv) && !is_arg("-ehi",argc,argv))
       equalize1_img(img, floatval("-elo",argc,argv), HIVAL);
-    if(is_arg("-ehi",argc,argv) && !is_arg("-elo",argc,argv))
+    if(is_arg("-ehi",argc,argv) && !(is_arg("-elo",argc,argv)))
       equalize1_img(img, LOVAL, floatval("-ehi",argc,argv));
     if(is_arg("-elo",argc,argv) && is_arg("-ehi",argc,argv))
       equalize1_img(img, floatval("-elo",argc,argv),
@@ -169,12 +200,28 @@ char *argv[];
     mapOldToNew(img, readValueMap(stringval("-map",argc,argv)),clear);
   } // -map
 
+  if(is_arg("-box",argc,argv)) {
+    float value = 0.0;
+    int xmin = 0; int xmax = 0; 
+    int ymin = 0; int ymax = 0; 
+    int zmin = 0; int zmax = 0;
+    if(is_arg("-value",argc,argv)) value = intval("-value",argc,argv);
+    if(is_arg("-xmin",argc,argv)) xmin = intval("-xmin",argc,argv);
+    if(is_arg("-xmax",argc,argv)) xmax = intval("-xmax",argc,argv);
+    if(is_arg("-ymin",argc,argv)) ymin = intval("-ymin",argc,argv);
+    if(is_arg("-ymax",argc,argv)) ymax = intval("-ymax",argc,argv);
+    if(is_arg("-zmin",argc,argv)) zmin = intval("-zmin",argc,argv);
+    if(is_arg("-zmax",argc,argv)) zmax = intval("-zmax",argc,argv);
+    set_img_box(img,value,xmin,xmax,ymin,ymax,zmin,zmax);
+  }
+
 } // process_img()
 
 /*********************************************************/
 /**	addk image					**/
 /** adds a constant value to an image			**/
 /*********************************************************/
+void
 addk_img(img,k)
 image_type *img;
 float k;
@@ -207,6 +254,7 @@ float k;
 /**	addint image					**/
 /** adds a constant value to an image			**/
 /*********************************************************/
+void
 addint_img(img,k)
 image_type *img;
 int k;
@@ -240,6 +288,7 @@ int k;
 /**	check_img					**/
 /** checks the image header file			**/
 /*********************************************************/
+void
 check_img(img,str)
 image_type *img;
 char str[];
@@ -266,6 +315,7 @@ char str[];
 /** copies data from img1 to img2. This routine		**/
 /** assumes header information has been initialized.	**/
 /*********************************************************/
+void
 copy_img(img1,img2)
 image_type *img1,*img2;
 {
@@ -322,6 +372,7 @@ bytcopy:
 /**	swap_bytes					**/
 /** changes integer order from big <-> little endian	**/
 /*********************************************************/
+void
 swap_bytes(img)
 image_type *img;
 {
@@ -396,6 +447,7 @@ image_type *img;
 /**	flipLeftRight					**/
 /** copies left side to right side of image and r->l    **/
 /*********************************************************/
+void
 flipLeftRight(img)
 image_type *img;
 {
@@ -438,6 +490,7 @@ image_type *img;
 /**	convert_img					**/
 /** converts images from one type to another		**/
 /*********************************************************/
+void
 convert_img(img,type,do_scale)
 image_type *img;
 int type, do_scale;
@@ -655,6 +708,7 @@ int type, do_scale;
 /**	equalize image					**/
 /** equalizes the data in img to range[LOVAL - HIVAL]	**/
 /*********************************************************/
+void
 equalize_img(img)
 image_type *img;
 {
@@ -698,6 +752,7 @@ image_type *img;
 /**	equalize1 image					**/
 /** equalizes the data in img to range[loval - hival]	**/
 /*********************************************************/
+void
 equalize1_img(img,loval,hival)
 image_type *img;
 float loval,hival;
@@ -742,6 +797,7 @@ float loval,hival;
 /**     normalize image                                 **/
 /** normalize the data in img to range[max - min = val] **/
 /*********************************************************/
+void
 normalize_img(img,val)
 image_type *img;
 float val;
@@ -788,6 +844,7 @@ float val;
 /** important for small oriented filters, otherwise the	**/
 /** vert- & horiz filters are too strong		**/
 /*********************************************************/
+void
 normfilt(filt)
 image_type *filt;
 {
@@ -829,6 +886,7 @@ image_type *filt;
 /**	fabs image					**/
 /** converts image to absolute value of image           **/
 /*********************************************************/
+void
 fabs_img(img)
 image_type *img;
 {
@@ -855,6 +913,7 @@ image_type *img;
 /**	filterize_vec							**/
 /** converts a vector data structure to a filter       			**/
 /*************************************************************************/
+void
 filterize_vec(vector)
 image_type *vector;
 {
@@ -866,6 +925,7 @@ image_type *vector;
 /**	free image						**/
 /** de-allocates an image					**/
 /*****************************************************************/
+void
 free_img(img)
 image_type *img;
 {
@@ -894,6 +954,7 @@ image_type *img;
 /** grossmoid effect.  To saturate negative values to	**/
 /** zero, use -t 0.0					**/
 /*********************************************************/
+void
 grossmoid_img(img,val)
 image_type *img;
 float val;
@@ -924,6 +985,7 @@ float val;
 /**	cube image					**/
 /** cube all pixel values				**/
 /*********************************************************/
+void
 cube_img(img)
 image_type *img;
 {
@@ -951,6 +1013,7 @@ image_type *img;
 /**	imagize_vec							**/
 /** converts a vector data structure to an image			**/
 /*************************************************************************/
+void
 imagize_vec(img)
 image_type *img;
 {
@@ -989,6 +1052,7 @@ image_type *img;
 /** sigval governs the steepness of the sigmoid (big = steep)		**/
 /** midval sets the middle point of the sigmoid				**/
 /*************************************************************************/
+void
 logistic_img(img,sigval,midval)
 image_type *img;
 float sigval,midval;
@@ -1016,6 +1080,7 @@ float sigval,midval;
 /*************************************************************************/
 /**	log_img								**/
 /*************************************************************************/
+void
 log_img(img,sigval,midval)
 image_type *img;
 float sigval,midval;
@@ -1518,6 +1583,7 @@ char file[];
 /** applies neural saturation x = (A*x)/(B+x) where	**/
 /** A = neural decay, B = max excitation value.		**/
 /*********************************************************/
+void
 saturate_img(img,decay)
 image_type *img;
 float decay;
@@ -1549,6 +1615,7 @@ float decay;
 /**	scale image					**/
 /** multiplys image by a constant scale factor		**/
 /*********************************************************/
+void
 scale_img(img,scale)
 image_type *img;
 float scale;
@@ -1577,6 +1644,7 @@ float scale;
 /** applies Grossberg sigmoid function y=ax^3/(1+ax^3)	**/
 /** a good value for a is 0.01				**/
 /*********************************************************/
+void
 sigmoid_img(img,gain)
 image_type *img;
 float gain;
@@ -1625,6 +1693,7 @@ char *argv[];
 /**     syserr                                                  **/
 /** Prints the system error message after a system error        **/
 /*****************************************************************/
+void
 syserr(msg)
 char *msg;
 {
@@ -1647,6 +1716,7 @@ char *msg;
 /** removes the vertizontal bias by suppressing the 	**/
 /** vertizontal planes by factor 			**/
 /*********************************************************/
+void
 unbias_img(img,factor)
 image_type *img;
 float factor;
@@ -1674,6 +1744,7 @@ float factor;
 /** Sets all pixel values to zero if they fall below	**/
 /** the threshold value thresh.				**/
 /*********************************************************/
+void
 thresh_img(img,thresh)
 image_type *img;
 float thresh;
@@ -1697,6 +1768,7 @@ float thresh;
 /** Sets all pixel values to Thresh if they fall above	**/
 /** the threshold value Thresh.				**/
 /*********************************************************/
+void
 Thresh_img(img,Thresh)
 image_type *img;
 float Thresh;
@@ -1722,6 +1794,7 @@ float Thresh;
     neighbor is < Thresh, set value to Thresh.
 
  *********************************************************/
+void
 Thresh_Max_img(img,Thresh)
 image_type *img;
 float Thresh;
@@ -1808,6 +1881,7 @@ image_type *img;
 /**	bytevec[n], [n+1], [n+2] = x,y,z coordinates of element n/3	**/
 /**	floatvec[n] = image value of element n+1			**/
 /*************************************************************************/
+void
 vectorize_img(img)
 image_type *img;
 {
@@ -1869,6 +1943,7 @@ image_type *img;
  *               of the given img.
  *
  *********************************************************/
+void
 write_brain(img)
 image_type *img;
 {
@@ -1942,6 +2017,7 @@ image_type *img;
  *               of the given image.
  *
  *********************************************************/
+void
 write_pgm(img)
 image_type *img;
 {
@@ -2053,6 +2129,7 @@ unsigned short *tmpShortPtr,*endShortPtr, maxShort, minShort;
  * write_bchar - writes a BYTE image as a .bchar file
  *
  *********************************************************/
+void
 write_bchar(img,itis_unsigned)
 image_type *img;
 int	itis_unsigned;
@@ -2117,6 +2194,7 @@ int hrows,hcols,himages; /* variables for writing .hdr file */
  *    or .bushort file.
  *
  *********************************************************/
+void
 write_bshort(img,itis_unsigned)
 image_type *img;
 int	itis_unsigned;
@@ -2180,6 +2258,7 @@ int hrows,hcols,himages; /* variables for writing .hdr file */
  * write_bfloat - writes an IMAGE as a .bfloat file
  *
  *********************************************************/
+void
 write_bfloat(img)
 image_type *img;
 {
@@ -2242,6 +2321,7 @@ int hrows,hcols,himages; /* variables for writing .hdr file */
 /** Modified 8/1/92 by Dan Cruthirds to write to stdout **/
 /** if "-" is given for filename.			**/
 /*********************************************************/
+void
 write_img(img)
 image_type *img;
 {
@@ -2371,6 +2451,7 @@ image_type *img;
 /**	zoom image					**/
 /** zooms an image by factor zoom			**/
 /*********************************************************/
+void
 zoom_img(img,zoom)
 image_type *img;
 float zoom;
@@ -2492,6 +2573,7 @@ float zoom;
 /** prints a histogram 					**/
 /*********************************************************/
 #define HISTSIZE 10
+void
 histo_img(img)
 image_type *img;
 {
@@ -2524,6 +2606,7 @@ float tmax,tmin;
     }
 }
 
+void
 fargset(varname, varptr, varval, argc, argv)
      char varname[], *argv[];
      float *varptr, varval;
@@ -2535,6 +2618,7 @@ fargset(varname, varptr, varval, argc, argv)
      *varptr = varval;
 }
 
+void
 iargset(varname, varptr, varval, argc, argv)
      char varname[], *argv[];
      int *varptr, varval;
@@ -2551,6 +2635,7 @@ iargset(varname, varptr, varval, argc, argv)
 /** find extents of non-background, make new image with **/
 /**  given padding                                      **/
 /*********************************************************/
+void
 autocrop_img(imgIn,background,xpad,ypad,zpad)
 image_type *imgIn;
 int background, xpad,ypad,zpad;
@@ -2638,6 +2723,7 @@ unsigned char *ucPtr, *endPtr;
 /** If -clear is given, then the mapped values will be  **/
 /** set to zero (cleared) if they are non-zero.         **/
 /*********************************************************/
+void
 mapOldToNew(image_type     * imgIn,
             unsigned short * map,
 	    int clear)
@@ -2741,3 +2827,50 @@ int ii;
   return(map);
 
 } /* readValueMap */
+
+/*********************************************************/
+/**	set image box					**/
+/** Sets voxels to given value if insized givein box    **/
+/*********************************************************/
+void
+set_img_box(img,value,xmin,xmax,ymin,ymax,zmin,zmax)
+image_type *img;
+float value;
+int xmin,xmax,ymin,ymax,zmin,zmax;
+{
+  int x,y,z,xsize,ysize,zsize;
+
+  /**** initialize ****/
+  if(img==NULL){printf("ERROR set_img_box: img=NULL\n"); exit(1);}
+  xsize = img->xsize;
+  ysize = img->ysize;
+  zsize = img->zsize;
+
+  /**** do the boxy box ****/
+  for(z=0;z<zsize;z++){
+    for(y=0;y<ysize;y++){
+      for(x=0;x<xsize;x++){
+        if ((x >= xmin) && (x <= xmax) && 
+	    (y >= ymin) && (y <= ymax) && 
+	    (z >= zmin) && (z <= zmax)) {
+
+          if(img->type == IMAGE || img->type == FILTER){
+            AREF3(img->data,z,y,x,ysize,xsize) = value;
+	  }
+	  else if (img->type == BYTE) {
+            AREF3(img->byte,z,y,x,ysize,xsize) = (unsigned char)rint(value);
+	  }
+	  else if (img->type == BRAIN) {
+            AREF3((unsigned short *)img->byte,z,y,x,ysize,xsize) = 
+	       (unsigned short)rint(value);
+	  }
+	  else if (img->type == SSHORT) {
+            AREF3((short *)img->byte,z,y,x,ysize,xsize) = (short)rint(value);
+	  }
+	} // if
+      } // for x
+    } // for y
+  } // for z
+
+} // set_img_box
+
