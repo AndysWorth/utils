@@ -2460,6 +2460,7 @@ float zoom;
   int newxsize,newysize,shrink;
   float *data,temp,fshrink,fshrinksqr;
   unsigned char *byte;
+  unsigned short *brain;
 
   /**** initialize ****/
   if(img==NULL){printf("ERROR zoom_img: img=NULL\n"); exit(1);}
@@ -2477,7 +2478,7 @@ float zoom;
   shrink = (int)(fshrink);
 
   /**** for IMAGE or FILTER images ****/
-  if(img->type != BYTE){
+  if((img->type == IMAGE) || (img->type == FILTER)){
 
     /**** allocate new space ****/
     data = (float *)malloc(newxsize * newysize * zsize * sizeof(float));
@@ -2519,7 +2520,7 @@ float zoom;
     img->data = data;
 
   /**** for BYTE images ****/
-  }else{
+  }else if(img->type == BYTE){
 
     /**** allocate new space ****/
     byte = (unsigned char *)malloc(
@@ -2561,6 +2562,55 @@ float zoom;
     /**** attach zoomed byte to img ****/
     free(img->byte);
     img->byte = byte;
+
+  }else if(img->type == BRAIN){
+    /* BRAIN is not equivilent to a BYTE file but this pointer is stored in
+    the "byte" field below */
+
+    /**** allocate new space ****/
+    brain = (unsigned short *)malloc(
+        newxsize * newysize * zsize * sizeof(unsigned short));
+    
+    /**** copy byte to zoomed byte ****/
+    if(zoom > 1.0){
+      for(z=0;z<zsize;z++){
+        for(y=0;y<ysize;y++){
+	  for(yy=0;yy<zoom;yy++){
+	    for(x=0;x<xsize;x++){
+	      for(xx=0;xx<zoom;xx++){
+	        AREF3(brain,z,(int)zoom*y+yy,(int)zoom*x+xx,newysize,newxsize) =
+		  AREF3((unsigned short*)img->byte, z, y, x, ysize, xsize);
+	      }
+	    }
+	  }
+        }
+      }
+    }else{
+
+      for(z=0;z<zsize;z++){
+        for(y=0;y<newysize;y++){
+	  for(x=0;x<newxsize;x++){
+            AREF3(brain,z,y,x,newysize,newxsize) = 0;
+            for(yy=0;yy<shrink;yy++){
+	      for(xx=0;xx<shrink;xx++){
+	        AREF3(brain,z,y,x,newysize,newxsize) +=
+	          AREF3((unsigned short*)img->byte,z,
+		        (int)shrink*y+yy,(int)shrink*x+xx,
+			ysize,xsize);
+	      }
+	    }
+            AREF3(brain,z,y,x,newysize,newxsize) /= shrink*shrink;
+	  }
+        }
+      }
+    }
+    
+    /**** attach zoomed brain to img ****/
+    free(img->byte);
+    img->byte = (unsigned char *)brain;
+
+  }else{
+    printf("ERROR zoom_img: unknown image type %d\n",img->type);
   }
 
   /**** update header ****/
