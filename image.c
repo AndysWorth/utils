@@ -2696,6 +2696,7 @@ image_type *imgOut;
 int minx, maxx, miny, maxy, minz, maxz;
 int xsizeOut, ysizeOut, zsizeOut;
 unsigned char *ucPtr, *endPtr;
+unsigned short *usPtr, *endSPtr;
 
   /**** initialize ****/
   if(imgIn==NULL){printf("ERROR autocrop_img: imgIn=NULL\n"); exit(1);}
@@ -2703,8 +2704,8 @@ unsigned char *ucPtr, *endPtr;
   ysize = imgIn->ysize;
   zsize = imgIn->zsize;
 
-  if(imgIn->type != BYTE) {
-    fprintf(stderr,"autocrop_img() can't do anything but BYTEs so far\n"); 
+  if((imgIn->type != BYTE) && (imgIn->type != BRAIN)) {
+    fprintf(stderr,"autocrop_img() Only works for BYTE and BRAIN so far\n"); 
     exit(1);
     }
 
@@ -2719,11 +2720,20 @@ unsigned char *ucPtr, *endPtr;
   for(z=0;z<zsize;z++){
     for(y=0;y<ysize;y++){
       for(x=0;x<xsize;x++){
-        if(AREF3(imgIn->byte,z,y,x,ysize,xsize) != background) {
-	  if(x<minx) minx=x; if(x>maxx) maxx=x;
-	  if(y<miny) miny=y; if(y>maxy) maxy=y;
-	  if(z<minz) minz=z; if(z>maxz) maxz=z;
-	  } /* if not background */
+        if(imgIn->type == BYTE) {
+          if(AREF3(imgIn->byte,z,y,x,ysize,xsize) != background) {
+	    if(x<minx) minx=x; if(x>maxx) maxx=x;
+	    if(y<miny) miny=y; if(y>maxy) maxy=y;
+	    if(z<minz) minz=z; if(z>maxz) maxz=z;
+	    } /* if not background */
+	  } // if BYTE
+        else if(imgIn->type == BRAIN) {
+          if(AREF3((unsigned short *)imgIn->byte,z,y,x,ysize,xsize) != background) {
+	    if(x<minx) minx=x; if(x>maxx) maxx=x;
+	    if(y<miny) miny=y; if(y>maxy) maxy=y;
+	    if(z<minz) minz=z; if(z>maxz) maxz=z;
+	    } /* if not background */
+	} // else if BRAIN
       } /* x */
     } /* y */
   } /* z */
@@ -2733,23 +2743,38 @@ unsigned char *ucPtr, *endPtr;
   zsizeOut = maxz - minz + 1 + 2*zpad;
 
   /* make new image */
-  imgOut = make_img("","autocrop_img'd",BYTE, xsizeOut,ysizeOut,zsizeOut);
+  
+  imgOut = make_img("","autocrop_img'd",imgIn->type,xsizeOut,ysizeOut,zsizeOut);
 
   if(background != 0) { /* then fill background */
-    ucPtr = imgOut->byte;
-    endPtr = ucPtr + imgOut->xsize*imgOut->ysize*imgOut->zsize;
-    while(ucPtr < endPtr) {
-      *ucPtr++ = (unsigned char)background;
-      } /* while */
+    if(imgIn->type == BYTE) {
+      ucPtr = imgOut->byte;
+      endPtr = ucPtr + imgOut->xsize*imgOut->ysize*imgOut->zsize;
+      while(ucPtr < endPtr) {
+        *ucPtr++ = (unsigned char)background;
+        } /* while */
+      } // if BYTE
+    else if(imgIn->type == BRAIN) {
+      usPtr = (unsigned short *)imgOut->byte;
+      endSPtr = usPtr + imgOut->xsize*imgOut->ysize*imgOut->zsize;
+      while(usPtr < endSPtr) {
+        *usPtr++ = (unsigned short)background;
+        } /* while */
+      }
     } /* if filling background */
-
 
   /* copy data to new image */
   for(z=minz;z<=maxz;z++){
     for(y=miny;y<=maxy;y++){
       for(x=minx;x<=maxx;x++){
-        AREF3(imgOut->byte, z-minz+zpad, y-miny+ypad, x-minx+xpad,
+        if(imgIn->type == BYTE) {
+          AREF3(imgOut->byte, z-minz+zpad, y-miny+ypad, x-minx+xpad,
 	      ysizeOut,xsizeOut) = AREF3(imgIn->byte,z,y,x,ysize,xsize);
+	} // if BYTE
+        else if(imgIn->type == BRAIN) {
+          AREF3((unsigned short *)imgOut->byte, z-minz+zpad, y-miny+ypad, x-minx+xpad,
+	      ysizeOut,xsizeOut) = AREF3((unsigned short *)imgIn->byte,z,y,x,ysize,xsize);
+	} // if BRAIN
       } /* x */
     } /* y */
   } /* z */
